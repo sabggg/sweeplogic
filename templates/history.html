@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}扫描历史 - SweepLogic{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 900px; margin: 0 auto; padding: 40px 20px;">
+    <h1 style="text-align: center; margin-bottom: 30px;">📋 扫描历史</h1>
+
+    {% if scans and scans|length > 0 %}
+        <div class="history-list">
+            {% for scan in scans %}
+                <div style="background: #1e1e2e; border-radius: 12px; padding: 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h3 style="margin: 0 0 8px 0;">
+                            <a href="https://github.com/{{ scan.repo }}" target="_blank" style="color: #58a6ff; text-decoration: none;">
+                                {{ scan.repo }}
+                            </a>
+                        </h3>
+                        <p style="margin: 0; color: #888; font-size: 14px;">
+                            🕐 {{ scan.timestamp }} &nbsp; | &nbsp;
+                            📊 Issues: {{ scan.issues_count | default(0) }} &nbsp;
+                            PRs: {{ scan.prs_count | default(0) }}
+                        </p>
+                    </div>
+                    <div>
+                        {% if scan.status == 'completed' %}
+                            <a href="/report/{{ scan.id }}" 
+                               style="background: #238636; color: white; padding: 8px 20px; border-radius: 8px; text-decoration: none; font-size: 14px;">
+                                查看报告
+                            </a>
+                        {% elif scan.status == 'failed' %}
+                            <span style="background: #da3633; color: white; padding: 8px 20px; border-radius: 8px; font-size: 14px;">
+                                扫描失败
+                            </span>
+                        {% else %}
+                            <span style="background: #555; color: white; padding: 8px 20px; border-radius: 8px; font-size: 14px;">
+                                进行中...
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 80px 20px; color: #888;">
+            <p style="font-size: 48px; margin-bottom: 16px;">🔍</p>
+            <p style="font-size: 18px;">暂无扫描记录</p>
+            <a href="/" style="color: #58a6ff; text-decoration: none; font-size: 16px;">去扫描一个仓库 →</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

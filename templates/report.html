@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}扫描报告 - {{ result.repo }} - SweepLogic{% endblock %}
+
+{% block content %}
+<div class="report-header">
+    <div class="report-header-top">
+        <h1 class="report-title">📊 扫描报告</h1>
+        <div class="report-actions">
+            <button class="btn btn-secondary" onclick="exportJSON()">📥 导出 JSON</button>
+            <button class="btn btn-secondary" onclick="exportMarkdown()">📝 导出 Markdown</button>
+            <a href="{{ url_for('index') }}" class="btn btn-primary">🔄 新扫描</a>
+        </div>
+    </div>
+    <div class="report-meta">
+        <span class="meta-item">
+            <strong>仓库:</strong>
+            <a href="https://github.com/{{ result.repo }}" target="_blank">{{ result.repo }}</a>
+        </span>
+        <span class="meta-item">
+            <strong>扫描时间:</strong> {{ result.scannedAt[:19] }}
+        </span>
+        <span class="meta-item">
+            <strong>耗时:</strong> {{ result.elapsedSeconds }}s
+        </span>
+    </div>
+</div>
+
+<!-- 汇总卡片 -->
+<div class="summary-cards">
+    <div class="summary-card">
+        <div class="summary-number">{{ result.summary.totalIssues }}</div>
+        <div class="summary-label">Issues</div>
+    </div>
+    <div class="summary-card">
+        <div class="summary-number">{{ result.summary.totalPRs }}</div>
+        <div class="summary-label">Pull Requests</div>
+    </div>
+    <div class="summary-card">
+        <div class="summary-number">{{ result.summary.totalScanned }}</div>
+        <div class="summary-label">总扫描数</div>
+    </div>
+    <div class="summary-card card-highlight">
+        <div class="summary-number">{{ result.summary.suggestedToClose }}</div>
+        <div class="summary-label">建议关闭</div>
+    </div>
+</div>
+
+<!-- 分类统计 -->
+<div class="breakdown-section">
+    <h2 class="section-title">分类统计</h2>
+    <div class="breakdown-bars">
+        {% set breakdown = result.summary.breakdown %}
+        {% set total = result.summary.suggestedToClose or 1 %}
+        <div class="breakdown-item">
+            <div class="breakdown-label">
+                <span>🕐 超时无活动</span>
+                <span class="breakdown-count">{{ breakdown.staleByTime }}</span>
+            </div>
+            <div class="breakdown-bar">
+                <div class="breakdown-fill fill-stale" style="width: {{ (breakdown.staleByTime / total * 100) | int }}%"></div>
+            </div>
+        </div>
+        <div class="breakdown-item">
+            <div class="breakdown-label">
+                <span>🔁 重复内容</span>
+                <span class="breakdown-count">{{ breakdown.duplicate }}</span>
+            </div>
+            <div class="breakdown-bar">
+                <div class="breakdown-fill fill-duplicate" style="width: {{ (breakdown.duplicate / total * 100) | int }}%"></div>
+            </div>
+        </div>
+        <div class="breakdown-item">
+            <div class="breakdown-label">
+                <span>⚠️ PR 冲突</span>
+                <span class="breakdown-count">{{ breakdown.conflictingPR }}</span>
+            </div>
+            <div class="breakdown-bar">
+                <div class="breakdown-fill fill-conflict" style="width: {{ (breakdown.conflictingPR / total * 100) | int }}%"></div>
+            </div>
+        </div>
+        <div class="breakdown-item">
+            <div class="breakdown-label">
+                <span>📝 低质量</span>
+                <span class="breakdown-count">{{ breakdown.lowQuality }}</span>
+            </div>
+            <div class="breakdown-bar">
+                <div class="breakdown-fill fill-quality" style="width: {{ (breakdown.lowQuality / total * 100) | int }}%"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 筛选和排序控制 -->
+<div class="filter-section">
+    <h2 class="section-title">详细结果</h2>
+    <div class="filter-controls">
+        <div class="filter-group">
+            <label>筛选建议:</label>
+            <select id="filter-recommendation" onchange="filterItems()">
+                <option value="all">全部</option>
+                <option value="CLOSE" selected>建议关闭</option>
+                <option value="KEEP">建议保留</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>类型:</label>
+            <select id="filter-type" onchange="filterItems()">
+                <option value="all">全部</option>
+                <option value="issue">Issue</option>
+                <option value="pr">PR</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>排序:</label>
+            <select id="sort-by" onchange="filterItems()">
+                <option value="score-desc">评分 ↓</option>
+                <option value="score-asc">评分 ↑</option>
+                <option value="number-desc">编号 ↓</option>
+                <option value="number-asc">编号 ↑</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <input type="text" id="search-input" class="form-input" placeholder="搜索标题..." oninput="filterItems()">
+        </div>
+    </div>
+</div>
+
+<!-- 结果列表 -->
+<div class="items-list" id="items-list">
+    {% for item in result["items"] %}
+    <div class="item-card"
+         data-recommendation="{{ item.recommendation }}"
+         data-type="{{ item.type }}"
+         data-score="{{ item.score }}"
+         data-number="{{ item.number }}"
+         data-title="{{ item.title | lower }}">
+        <div class="item-header">
+            <div class="item-info">
+                <span class="item-type-badge badge-{{ item.type }}">
+                    {{ '🐛 Issue' if item.type == 'issue' else '🔀 PR' }}
+                </span>
+                <span class="item-number">#{{ item.number }}</span>
+                <a href="{{ item.url }}" target="_blank" class="item-title">{{ item.title }}</a>
+            </div>
+            <div class="item-score score-{{ 'high' if item.score >= 60 else ('medium' if item.score >= 30 else 'low') }}">
+                <span class="score-value">{{ item.score }}</span>
+                <span class="score-label">/100</span>
+            </div>
+        </div>
+        <div class="item-recommendation rec-{{ item.recommendation | lower }}">
+            {{ '🔴 建议关闭' if item.recommendation == 'CLOSE' else '🟢 建议保留' }}
+        </div>
+        <div class="item-reasons">
+            {% for reason in item.reasons %}
+            <div class="reason-item">
+                <span class="reason-bullet">•</span>
+                <span class="reason-text">{{ reason }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="no-results" id="no-results" style="display: none;">
+    <p>没有符合条件的结果 🤷</p>
+</div>
+
+<!-- 隐藏数据（供导出使用） -->
+<script id="scan-data" type="application/json">{{ result_json | safe }}</script>
+
+<script>
+    function filterItems() {
+        const recFilter = document.getElementById('filter-recommendation').value;
+        const typeFilter = document.getElementById('filter-type').value;
+        const sortBy = document.getElementById('sort-by').value;
+        const searchText = document.getElementById('search-input').value.toLowerCase();
+
+        const cards = document.querySelectorAll('.item-card');
+        let visibleCards = [];
+
+        cards.forEach(card => {
+            let visible = true;
+            if (recFilter !== 'all' && card.dataset.recommendation !== recFilter) visible = false;
+            if (typeFilter !== 'all' && card.dataset.type !== typeFilter) visible = false;
+            if (searchText && !card.dataset.title.includes(searchText)) visible = false;
+
+            card.style.display = visible ? '' : 'none';
+            if (visible) visibleCards.push(card);
+        });
+
+        // 排序
+        const parent = document.getElementById('items-list');
+        visibleCards.sort((a, b) => {
+            switch(sortBy) {
+                case 'score-desc': return parseInt(b.dataset.score) - parseInt(a.dataset.score);
+                case 'score-asc': return parseInt(a.dataset.score) - parseInt(b.dataset.score);
+                case 'number-desc': return parseInt(b.dataset.number) - parseInt(a.dataset.number);
+                case 'number-asc': return parseInt(a.dataset.number) - parseInt(b.dataset.number);
+            }
+            return 0;
+        });
+
+        visibleCards.forEach(card => parent.appendChild(card));
+
+        document.getElementById('no-results').style.display = visibleCards.length === 0 ? '' : 'none';
+    }
+
+    function exportJSON() {
+        const data = document.getElementById('scan-data').textContent;
+        downloadFile(data, 'sweeplogic-report.json', 'application/json');
+    }
+
+    function exportMarkdown() {
+        fetch(`/api/scan/{{ scan_id }}/export/markdown`)
+            .then(r => r.text())
+            .then(md => downloadFile(md, 'sweeplogic-report.md', 'text/markdown'));
+    }
+
+    function downloadFile(content, filename, type) {
+        const blob = new Blob([content], { type });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    // 初始化筛选
+    filterItems();
+</script>
+{% endblock %}

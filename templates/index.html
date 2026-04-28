@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}SweepLogic - 智能 Issue 清理{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <h1 class="hero-title">🧹 SweepLogic</h1>
+    <p class="hero-subtitle">Sweep the noise. Keep the signal.</p>
+    <p class="hero-description">
+        智能分析 GitHub 仓库的 Issues 和 Pull Requests，
+        找出应该关闭的积压项目，给出可解释的建议。
+    </p>
+</div>
+
+<div class="scan-card">
+    <h2 class="card-title">开始扫描</h2>
+    <form id="scan-form" action="{{ url_for('start_scan') }}" method="POST">
+        <div class="form-group">
+            <label for="repo" class="form-label">
+                仓库地址
+                <span class="form-hint">格式: owner/repo</span>
+            </label>
+            <input
+                type="text"
+                id="repo"
+                name="repo"
+                class="form-input"
+                placeholder="例如: facebook/react"
+                required
+                pattern="^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+$"
+                title="请输入格式为 owner/repo 的仓库地址"
+            >
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="stale_days" class="form-label">
+                    不活跃天数阈值
+                    <span class="form-hint">超过此天数视为 stale</span>
+                </label>
+                <input
+                    type="number"
+                    id="stale_days"
+                    name="stale_days"
+                    class="form-input"
+                    value="{{ config.DEFAULT_STALE_DAYS }}"
+                    min="1"
+                    max="3650"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="similarity_threshold" class="form-label">
+                    相似度阈值
+                    <span class="form-hint">0~1，越高越严格</span>
+                </label>
+                <input
+                    type="number"
+                    id="similarity_threshold"
+                    name="similarity_threshold"
+                    class="form-input"
+                    value="{{ config.DEFAULT_SIMILARITY_THRESHOLD }}"
+                    min="0.1"
+                    max="1.0"
+                    step="0.05"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="min_score" class="form-label">
+                    最低评分
+                    <span class="form-hint">只显示评分 >= 此值的结果</span>
+                </label>
+                <input
+                    type="number"
+                    id="min_score"
+                    name="min_score"
+                    class="form-input"
+                    value="{{ config.DEFAULT_MIN_SCORE }}"
+                    min="0"
+                    max="100"
+                >
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group checkbox-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="analyze_issues" checked>
+                    <span class="checkbox-text">分析 Issues</span>
+                </label>
+            </div>
+            <div class="form-group checkbox-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="analyze_prs" checked>
+                    <span class="checkbox-text">分析 Pull Requests</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="ignore_labels" class="form-label">
+                忽略标签
+                <span class="form-hint">含有这些标签的 Issue/PR 将被跳过，逗号分隔</span>
+            </label>
+            <input
+                type="text"
+                id="ignore_labels"
+                name="ignore_labels"
+                class="form-input"
+                placeholder="pinned, security, critical"
+                value="{{ config.DEFAULT_IGNORE_LABELS | join(', ') }}"
+            >
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-large" id="scan-btn">
+            <span class="btn-icon">🔍</span>
+            <span class="btn-text">开始扫描</span>
+        </button>
+    </form>
+</div>
+
+<div class="features-section">
+    <h2 class="section-title">核心能力</h2>
+    <div class="features-grid">
+        <div class="feature-card">
+            <div class="feature-icon">🕐</div>
+            <h3>时间维度</h3>
+            <p>识别长时间无活动的 Issue/PR，智能评估不活跃程度</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">🔁</div>
+            <h3>重复检测</h3>
+            <p>基于 Jaccard + Cosine 相似度，精准发现重复内容</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">⚠️</div>
+            <h3>冲突检测</h3>
+            <p>识别存在代码冲突的 PR，提示维护者及时处理</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">📝</div>
+            <h3>质量分析</h3>
+            <p>检测描述不充分的低质量 Issue，减少噪音</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">📊</div>
+            <h3>可视化报告</h3>
+            <p>直观的 Web 报告界面，支持筛选排序和导出</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">🎯</div>
+            <h3>可解释建议</h3>
+            <p>每条建议都有具体原因，不是盲目的自动关闭</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

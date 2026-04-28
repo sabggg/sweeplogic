@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}设置 - SweepLogic{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">⚙️ 设置</h1>
+</div>
+
+<div class="settings-card">
+    <h2 class="card-title">GitHub Token 配置</h2>
+    <p class="card-description">
+        配置 GitHub Personal Access Token 可以提高 API 速率限制（从 60 次/小时提升到 5000 次/小时），
+        并允许访问私有仓库。
+    </p>
+
+    <form action="{{ url_for('save_settings') }}" method="POST">
+        <div class="form-group">
+            <label for="github_token" class="form-label">
+                GitHub Token
+                <span class="form-hint">
+                    需要 <code>repo</code> 权限。
+                    <a href="https://github.com/settings/tokens/new" target="_blank">创建新 Token →</a>
+                </span>
+            </label>
+            <input
+                type="password"
+                id="github_token"
+                name="github_token"
+                class="form-input"
+                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                value="{{ current_token_masked }}"
+            >
+        </div>
+
+        <button type="submit" class="btn btn-primary">💾 保存设置</button>
+    </form>
+
+    <!-- Token 状态 -->
+    <div class="token-status" id="token-status">
+        {% if token_info %}
+        <div class="status-card status-{{ 'ok' if token_info.valid else 'error' }}">
+            {% if token_info.valid %}
+                <p>✅ Token 有效 — 用户: <strong>{{ token_info.user }}</strong></p>
+                <p>📊 速率限制: {{ token_info.rate_limit_remaining }} / {{ token_info.rate_limit }} 次/小时</p>
+            {% else %}
+                <p>⚠️ {{ token_info.message }}</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="settings-card">
+    <h2 class="card-title">默认分析参数</h2>
+    <p class="card-description">这些值将作为每次扫描的默认参数，可在扫描时单独覆盖。</p>
+
+    <div class="settings-info">
+        <div class="info-item">
+            <strong>不活跃天数阈值:</strong> {{ config.DEFAULT_STALE_DAYS }} 天
+        </div>
+        <div class="info-item">
+            <strong>相似度阈值:</strong> {{ config.DEFAULT_SIMILARITY_THRESHOLD }}
+        </div>
+        <div class="info-item">
+            <strong>最低评分:</strong> {{ config.DEFAULT_MIN_SCORE }}
+        </div>
+        <div class="info-item">
+            <strong>忽略标签:</strong> {{ config.DEFAULT_IGNORE_LABELS | join(', ') }}
+        </div>
+    </div>
+    <p class="form-hint">
+        提示：可通过环境变量 <code>STALE_DAYS</code>、<code>SIMILARITY_THRESHOLD</code>、
+        <code>MIN_SCORE</code> 修改默认值，或在 <code>.env</code> 文件中配置。
+    </p>
+</div>
+
+<div class="settings-card">
+    <h2 class="card-title">关于</h2>
+    <div class="about-info">
+        <p><strong>SweepLogic</strong> v0.1.0</p>
+        <p>Sweep the noise. Keep the signal. 🧹</p>
+        <p>
+            SweepLogic 是一个 GitHub Issue/PR 智能清理顾问。
+            它不会替你直接关闭任何东西，而是分析、给出建议、解释原因，由你来做最终决策。
+        </p>
+        <p class="about-links">
+            <a href="https://github.com/sweeplogic/sweeplogic" target="_blank">GitHub</a> ·
+            <a href="https://github.com/sweeplogic/sweeplogic/issues" target="_blank">报告问题</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

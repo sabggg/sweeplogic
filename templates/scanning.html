@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}扫描中... - SweepLogic{% endblock %}
+
+{% block content %}
+<div class="scanning-container">
+    <div class="scanning-card">
+        <div class="scanning-animation">
+            <div class="spinner"></div>
+        </div>
+        <h2 class="scanning-title">正在扫描仓库</h2>
+        <p class="scanning-repo">{{ repo }}</p>
+        <div class="scanning-progress">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <p class="progress-text" id="progress-text">正在连接 GitHub API...</p>
+        </div>
+        <div class="scanning-steps">
+            <div class="step" id="step-connect">
+                <span class="step-icon">⏳</span>
+                <span class="step-text">连接 GitHub API</span>
+            </div>
+            <div class="step" id="step-issues">
+                <span class="step-icon">⏳</span>
+                <span class="step-text">获取 Issues</span>
+            </div>
+            <div class="step" id="step-prs">
+                <span class="step-icon">⏳</span>
+                <span class="step-text">获取 Pull Requests</span>
+            </div>
+            <div class="step" id="step-analyze">
+                <span class="step-icon">⏳</span>
+                <span class="step-text">运行分析引擎</span>
+            </div>
+            <div class="step" id="step-report">
+                <span class="step-icon">⏳</span>
+                <span class="step-text">生成报告</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const scanId = "{{ scan_id }}";
+    let pollInterval;
+
+    function updateStep(stepId, status) {
+        const step = document.getElementById(stepId);
+        if (!step) return;
+        const icon = step.querySelector('.step-icon');
+        step.className = 'step step-' + status;
+        if (status === 'done') icon.textContent = '✅';
+        else if (status === 'active') icon.textContent = '🔄';
+        else if (status === 'error') icon.textContent = '❌';
+    }
+
+    function pollStatus() {
+        fetch(`/api/scan/${scanId}/status`)
+            .then(r => r.json())
+            .then(data => {
+                const progressFill = document.getElementById('progress-fill');
+                const progressText = document.getElementById('progress-text');
+
+                if (data.progress) {
+                    progressFill.style.width = data.progress + '%';
+                }
+                if (data.message) {
+                    progressText.textContent = data.message;
+                }
+
+                // 更新步骤状态
+                if (data.steps) {
+                    Object.entries(data.steps).forEach(([key, status]) => {
+                        updateStep('step-' + key, status);
+                    });
+                }
+
+                if (data.status === 'completed') {
+                    clearInterval(pollInterval);
+                    window.location.href = `/report/${scanId}`;
+                } else if (data.status === 'error') {
+                    clearInterval(pollInterval);
+                    progressText.textContent = '扫描失败: ' + (data.error || '未知错误');
+                    progressFill.style.backgroundColor = '#e74c3c';
+                }
+            })
+            .catch(err => {
+                console.error('Poll error:', err);
+            });
+    }
+
+    pollInterval = setInterval(pollStatus, 1000);
+    pollStatus();
+</script>
+{% endblock %}
